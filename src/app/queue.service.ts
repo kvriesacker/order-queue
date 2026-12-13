@@ -1,10 +1,10 @@
 import { Injectable, computed, effect, signal, untracked } from '@angular/core';
 import {
+  DocumentReference,
   DocumentSnapshot,
   Firestore,
   FirestoreError,
   collection,
-  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
@@ -709,7 +709,7 @@ export class QueueService {
     this.shopSaved = json;
     try {
       const crypto = await shopCrypto(self.id);
-      await setDoc(doc(db, 'shops', docId(crypto)), { data: await crypto.encrypt(menu), at: serverTimestamp() });
+      await setDoc(doc(db, 'queues', docId(crypto)), { data: await crypto.encrypt(menu), at: serverTimestamp() });
     } catch {
       if (this.shopSaved === json) this.shopSaved = ''; // Sent again with the next change.
     }
@@ -726,7 +726,7 @@ export class QueueService {
     const crypto = await shopCrypto(shopId);
     if (!db || shopId !== this.requestsShop) return;
     this.stopRequests = onSnapshot(
-      collection(db, 'shops', docId(crypto), 'requests'),
+      collection(db, 'queues', docId(crypto), 'drafts'),
       (snap) => {
         for (const change of snap.docChanges()) {
           if (change.type === 'removed') continue;
@@ -736,13 +736,10 @@ export class QueueService {
           this.receive(async () => {
             const action = requestAction(await crypto.decrypt<ShopRequest>(data));
             if (shopId !== this.requestsShop) return;
-            // Not readable, or sent under another id: nothing to take in.
-            if (!action || action.id !== change.doc.id) {
-              deleteDoc(change.doc.ref).catch(() => undefined);
-              return;
-            }
+            // Already taken in (or not readable, or sent under another id): nothing to do.
+            if (!action || action.id !== change.doc.id) return;
             if (this.state()?.orders.some((o) => o.id === action.id)) {
-              deleteDoc(change.doc.ref).catch(() => undefined);
+              this.markTakenIn(crypto, change.doc.ref);
               return;
             }
             this.dispatch(action);
@@ -770,7 +767,16 @@ export class QueueService {
       this.saveTracks(new Map([[action.id, refusedTrack(state, action.customer.trim().slice(0, 40), pizzas)]]));
     }
     const crypto = await shopCrypto(shopId);
-    deleteDoc(doc(db, 'shops', docId(crypto), 'requests', action.id)).catch(() => undefined);
+    this.markTakenIn(crypto, doc(db, 'queues', docId(crypto), 'drafts', action.id));
+  }
+
+  /**
+   * Clears a customer's order from the list once it's taken in: the rules let nobody delete
+   * there, so it's overwritten with a marker (which also removes their name and pizzas).
+   */
+  private async markTakenIn(crypto: QueueCrypto, ref: DocumentReference): Promise<void> {
+    const data = await crypto.encrypt({ done: true });
+    setDoc(ref, { data, at: serverTimestamp() }).catch(() => undefined);
   }
 
   /** Saves what customers following their order see, for the orders that changed. */

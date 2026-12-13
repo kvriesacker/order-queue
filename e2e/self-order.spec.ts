@@ -9,7 +9,7 @@ const FIRESTORE = 'http://127.0.0.1:8085/v1/projects/demo-pizza-queue/databases/
 /** The shop's document path, as the follow app finds it from the shop id. */
 async function shopPath(shopId: string) {
   const crypto = await shopCrypto(shopId);
-  return { crypto, path: `${FIRESTORE}/shops/${crypto.topic.slice(crypto.topic.lastIndexOf('/') + 1)}` };
+  return { crypto, path: `${FIRESTORE}/queues/${crypto.topic.slice(crypto.topic.lastIndexOf('/') + 1)}` };
 }
 
 /** The menu customers see, decrypted like the follow app does (null while there is none). */
@@ -24,7 +24,7 @@ async function savedShop(shopId: string): Promise<ShopMenu | null> {
 /** A customer's order, as the follow app sends it. */
 async function sendRequest(shopId: string, request: ShopRequest): Promise<void> {
   const { crypto, path } = await shopPath(shopId);
-  const response = await fetch(`${path}/requests/${request.orderId}`, {
+  const response = await fetch(`${path}/drafts/${request.orderId}`, {
     method: 'PATCH',
     headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
     body: JSON.stringify({ fields: { data: { stringValue: await crypto.encrypt(request) } } }),
@@ -32,10 +32,13 @@ async function sendRequest(shopId: string, request: ShopRequest): Promise<void> 
   expect(response.ok).toBe(true);
 }
 
+/** Customers' orders not taken in yet (taken-in ones are overwritten with a marker). */
 async function requestCount(shopId: string): Promise<number> {
-  const { path } = await shopPath(shopId);
-  const response = await fetch(`${path}/requests`, { headers: { authorization: 'Bearer owner' } });
-  return ((await response.json()).documents ?? []).length;
+  const { crypto, path } = await shopPath(shopId);
+  const response = await fetch(`${path}/drafts`, { headers: { authorization: 'Bearer owner' } });
+  const docs: { fields: { data: { stringValue: string } } }[] = (await response.json()).documents ?? [];
+  const requests = await Promise.all(docs.map((d) => crypto.decrypt<Partial<ShopRequest>>(d.fields.data.stringValue)));
+  return requests.filter((r) => r?.orderId).length;
 }
 
 const newId = () => `c${Math.random().toString(36).slice(2, 11)}`;

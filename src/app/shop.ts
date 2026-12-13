@@ -9,9 +9,13 @@ import { QueueCrypto } from './queue-crypto';
  *
  * The host turns it on in Settings, which gives the queue a shop id. The shop link
  * (follow app, #/order/<shop id>) only holds that id: it never gives the queue key. Staff
- * devices publish the menu customers can pick from in shops/<hash>, encrypted with a key from the
- * shop id; customers drop their order in shops/<hash>/requests; any open staff device takes it
+ * devices publish the menu customers can pick from in queues/<hash>, encrypted with a key from the
+ * shop id; customers drop their order in queues/<hash>/drafts/<order id>; any open staff device takes it
  * into the queue (checking the menu, limits and prices itself), marked as not paid yet.
+ *
+ * Those paths are the ones the Firestore rules already allow for a queue and its order points'
+ * drafts (a hash that is no real queue's), so this works without new rules: Koen could only
+ * reach the Firebase console from an iPhone, where the rules editor doesn't work.
  */
 
 /** What the customer's order page shows. */
