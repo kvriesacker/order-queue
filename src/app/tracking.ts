@@ -1,6 +1,6 @@
 import {
-  DEFAULT_SPONSOR_SECONDS, DisplayStage, Order, OrderStatus, QueueState, Sponsor, displayStage, pizzaStage,
-  stageCounts,
+  DEFAULT_SPONSOR_SECONDS, DisplayStage, Order, OrderStatus, QueueState, Sponsor, displayStage, orderTotal,
+  pizzaStage, stageCounts,
 } from './models';
 import { QueueCrypto } from './queue-crypto';
 import { pizzaSummary } from './estimate';
@@ -16,7 +16,8 @@ export interface OrderTrack {
   number: number;
   customer: string;
   pizzas: string;
-  status: OrderStatus;
+  /** `refused`: a customer's own order that couldn't go in (sold out, or ordering closed). */
+  status: OrderStatus | 'refused';
   /**
    * The furthest block of the customer display the order's pizzas not yet called reached
    * (older versions don't send it).
@@ -34,6 +35,8 @@ export interface OrderTrack {
   sponsors?: Sponsor[];
   /** Seconds each sponsor stays before the next one. */
   sponsorSeconds?: number;
+  /** Euros still to pay for a customer's own order; absent once paid (or for other orders). */
+  unpaid?: number;
 }
 
 /** Room for sponsors in one order's document, which has a size limit (see firestore.rules). */
@@ -83,7 +86,13 @@ export function orderTrack(state: QueueState, order: Order, eta: number | undefi
     eta: eta === undefined ? undefined : Math.floor(eta / 60000) * 60000,
     lang: state.lang ?? 'nl',
     ...sponsorFields(state),
+    ...(order.unpaid ? { unpaid: orderTotal(order) } : {}),
   };
+}
+
+/** What a customer sees when their own order couldn't go in. */
+export function refusedTrack(state: QueueState, customer: string, pizzas: string): OrderTrack {
+  return { shop: state.name, number: 0, customer, pizzas, status: 'refused', lang: state.lang ?? 'nl' };
 }
 
 function sponsorFields(state: QueueState): Pick<OrderTrack, 'sponsors' | 'sponsorSeconds'> {

@@ -38,6 +38,9 @@ import { splitNote } from './note-tags';
               (click)="showOpen.set(true)"
             >
               {{ 'Open orders' | t }} <span class="count">{{ open().length }}</span>
+              @if (unpaid()) {
+                <span class="count unpaid-count" [title]="'Not paid yet' | t">{{ '{n} to pay' | t: { n: unpaid() } }}</span>
+              }
             </button>
             <a class="btn small" [href]="screenLink().href" [attr.target]="screenLink().target" rel="noopener"
               >{{ 'Customer screen' | t }} ↗</a
@@ -295,7 +298,7 @@ import { splitNote } from './note-tags';
           </button>
         </div>
         @for (order of open(); track order.id) {
-          <app-order-card [order]="order" [showStatus]="true">
+          <app-order-card [order]="order" [showStatus]="true" [showPayment]="true">
             @if (order.status === 'new') {
               <button class="btn danger" type="button" (click)="cancel(order.id)">{{ 'Cancel' | t }}</button>
             }
@@ -334,10 +337,13 @@ export class Take {
   protected open = computed(() =>
     this.queue
       .orders()
-      .filter((o) => o.status !== 'collected' && o.status !== 'cancelled')
+      // A customer's own order stays here, even picked up, until it's paid.
+      .filter((o) => (o.status !== 'collected' && o.status !== 'cancelled') || (o.unpaid && o.status === 'collected'))
       .slice()
       .reverse(),
   );
+  /** Customers' own orders still to be paid. */
+  protected unpaid = computed(() => this.open().filter((o) => o.unpaid).length);
   private lastCart: { cart: NewOrderItem[]; customer: string; note: string } | null = null;
 
   constructor() {

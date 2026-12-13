@@ -38,6 +38,21 @@ service cloud.firestore {
       allow create: if signedIn() && hashId(queue) && sealed(2000);
     }
 
+    // Customers ordering for themselves (the shop link in the follow app). The menu they pick
+    // from, saved by staff devices, encrypted with a key from the shop id in the link.
+    match /shops/{shop} {
+      allow get: if signedIn() && hashId(shop);
+      allow create, update: if signedIn() && hashId(shop) && sealed(20000);
+
+      // A customer's order, under the order id it gets, until a staff device takes it in.
+      // Nobody can change one; staff devices list them and remove them once taken in.
+      match /requests/{order} {
+        allow list: if signedIn() && hashId(shop);
+        allow create: if signedIn() && hashId(shop) && order.matches('^[a-z0-9]{6,24}$') && sealed(5000);
+        allow delete: if signedIn() && hashId(shop);
+      }
+    }
+
     // One order, for the customer following it on their phone.
     match /tracks/{order} {
       allow get: if signedIn() && hashId(order);

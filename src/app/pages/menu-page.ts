@@ -1,6 +1,9 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
+import { renderSVG } from 'uqr';
 import {
-  DEFAULT_QUICK_NOTES, DEFAULT_SPONSOR_SECONDS, DEFAULT_TIMING, MenuItem, QueueState, Sponsor, Timing,
+  DEFAULT_MAX_PER_ORDER, DEFAULT_QUICK_NOTES, DEFAULT_SPONSOR_SECONDS, DEFAULT_TIMING, MAX_PER_ORDER, MenuItem,
+  QueueState, Sponsor, Timing,
   cleanQuickNotes, cleanSponsors, pizzasLeft, pizzasSold,
 } from '../models';
 import { QueueService } from '../queue.service';
@@ -57,6 +60,28 @@ import { Lang, T, isLang, t } from '../i18n/i18n';
             }}
           </p>
         }
+        <h2>{{ 'Customers order themselves' | t }}</h2>
+        <p class="hint">
+          {{ 'Customers scan this code and order on their own phone. Their order goes straight to the kitchen, marked "To pay": take the money at the counter and tap Paid.' | t }}
+        </p>
+        <label class="check self-order-on">
+          <input type="checkbox" name="self-order" [checked]="selfOn()" (change)="toggleSelfOrder($event)" />
+          {{ 'Customers can order on their phone' | t }}
+        </label>
+        <label class="self-order-max">
+          {{ 'Most pizzas per customer order' | t }}
+          <input type="number" name="self-order-max" min="1" [max]="maxPerOrderLimit" [value]="selfMax()"
+            (change)="setSelfMax($event)" />
+        </label>
+        @if (selfOn() && orderQr(); as qr) {
+          <div class="self-order-link">
+            <div class="qr" [innerHTML]="qr.svg"></div>
+            <p>
+              <a class="btn small" [href]="qr.link" target="_blank" rel="noopener">{{ 'Open the order page' | t }} ↗</a>
+            </p>
+            <p class="hint link-text">{{ qr.link }}</p>
+          </div>
+        }
         <h2>{{ 'Sponsors' | t }}</h2>
         <p class="hint">
           {{ 'The customer screens show these one after another, with an optional message. Leave the list empty to show none.' | t }}
@@ -104,6 +129,24 @@ import { Lang, T, isLang, t } from '../i18n/i18n';
 })
 export class MenuPage {
   protected queue = inject(QueueService);
+  private sanitizer = inject(DomSanitizer);
+  protected maxPerOrderLimit = MAX_PER_ORDER;
+  protected selfOn = computed(() => !!this.queue.state()?.selfOrder?.on);
+  protected selfMax = computed(() => this.queue.state()?.selfOrder?.maxPerOrder ?? DEFAULT_MAX_PER_ORDER);
+  /** The shop link as a QR code: our own SVG from our own link, so safe to insert. */
+  protected orderQr = computed(() => {
+    const link = this.queue.orderLink();
+    return link ? { link, svg: this.sanitizer.bypassSecurityTrustHtml(renderSVG(link, { border: 2 })) } : null;
+  });
+
+  protected toggleSelfOrder(event: Event) {
+    this.queue.setSelfOrder((event.target as HTMLInputElement).checked, this.selfMax());
+  }
+
+  protected setSelfMax(event: Event) {
+    const n = (event.target as HTMLInputElement).valueAsNumber;
+    if (n >= 1 && n <= MAX_PER_ORDER) this.queue.setSelfOrder(this.selfOn(), n);
+  }
   protected menu = signal<MenuItem[]>([]);
   protected timing = signal<Timing>({ ...DEFAULT_TIMING });
   protected saved = signal(false);

@@ -60,6 +60,10 @@ export interface Order {
   bakedAt?: number;
   /** When the counter called the order for the customer. */
   calledAt?: number;
+  /** Ordered by the customer on their own phone (the shop link). */
+  self?: boolean;
+  /** Still to be paid: a customer's own order until the staff mark it paid. */
+  unpaid?: boolean;
 }
 
 export interface QueueState {
@@ -90,6 +94,43 @@ export interface QueueState {
    * the staff's language; empty: only the free text note.
    */
   quickNotes?: string[];
+  /** Customers ordering on their own phone; missing until the host first turns it on. */
+  selfOrder?: SelfOrder;
+}
+
+/** Customers ordering on their own phone, through the shop link (see shop.ts). */
+export interface SelfOrder {
+  /** Random id in the shop link; it never gives access to the queue itself. */
+  id: string;
+  on: boolean;
+  /** Most pizzas a customer can order at once. */
+  maxPerOrder: number;
+}
+
+export const DEFAULT_MAX_PER_ORDER = 5;
+export const MAX_PER_ORDER = 20;
+
+/** Self-ordering settings as saved: a valid id, on/off and a sane maximum per order. */
+export function cleanSelfOrder(value: unknown): SelfOrder | undefined {
+  const v = value as Partial<SelfOrder> | null | undefined;
+  if (!v || typeof v.id !== 'string' || !/^[a-z0-9]{12,32}$/.test(v.id)) return undefined;
+  const max = typeof v.maxPerOrder === 'number' && v.maxPerOrder >= 1 && v.maxPerOrder <= MAX_PER_ORDER
+    ? Math.floor(v.maxPerOrder)
+    : DEFAULT_MAX_PER_ORDER;
+  return { id: v.id, on: !!v.on, maxPerOrder: max };
+}
+
+/**
+ * Whether a customer's own order may go in: self-ordering is on, every pizza is on the menu,
+ * not too many in one order, and they can still be sold.
+ */
+export function canSelfOrder(state: QueueState, items: Pick<OrderItem, 'name' | 'qty'>[]): boolean {
+  const self = state.selfOrder;
+  if (!self?.on) return false;
+  const count = items.reduce((n, i) => n + i.qty, 0);
+  if (!count || count > self.maxPerOrder) return false;
+  if (!items.every((i) => state.menu.some((m) => m.enabled && m.name === i.name))) return false;
+  return canSell(state, items);
 }
 
 /** The standard quick picks (English keys of the Dutch dictionary). */
@@ -280,7 +321,12 @@ export function canSell(state: QueueState, items: Pick<OrderItem, 'name' | 'qty'
 }
 
 export type QueueAction =
-  | { type: 'add'; id: string; customer: string; items: NewOrderItem[]; note: string }
+  /** A new order; `self` when a customer sent it from their phone (to pay afterwards). */
+  | { type: 'add'; id: string; customer: string; items: NewOrderItem[]; note: string; self?: boolean }
+  /** Staff mark a customer's own order as paid, or not paid after all. */
+  | { type: 'paid'; id: string; paid: boolean }
+  /** The host turns customers ordering on their phone on or off (a new shop id comes with the first time). */
+  | { type: 'self-order'; on: boolean; maxPerOrder: number; id?: string }
   | { type: 'status'; id: string; status: OrderStatus }
   | { type: 'pizza'; id: string; item: number; unit: number; status: PizzaStatus }
   | { type: 'menu'; menu: MenuItem[] }
@@ -355,7 +401,10 @@ export function applyAction(state: QueueState, action: QueueAction, now = Date.n
             name: i.name.trim().slice(0, 60),
             qty,
             note: i.note.trim().slice(0, 120),
-            color: isColor(i.color) ? i.color : OTHER_COLOR,
+            // A customer's pizza gets the menu's color; they only send the name.
+            color: action.self
+              ? (state.menu.find((m) => m.name === i.name.trim())?.color ?? OTHER_COLOR)
+              : isColor(i.color) ? i.color : OTHER_COLOR,
             units: Array<PizzaStatus>(qty).fill('new'),
             times: Array.from({ length: qty }, () => ({})),
             // The host's prices count, so every order taker charges the same.
@@ -365,6 +414,8 @@ export function applyAction(state: QueueState, action: QueueAction, now = Date.n
       if (!items.length) return state;
       // Never sell more pizzas than can be made, in total or of one type.
       if (!canSell(state, items)) return state;
+      // A customer can only order from the menu, a few at a time, while the host allows it.
+      if (action.self && !canSelfOrder(state, items)) return state;
       const order: Order = {
         id: action.id,
         number: state.nextNumber,
@@ -374,6 +425,7 @@ export function applyAction(state: QueueState, action: QueueAction, now = Date.n
         status: 'new',
         createdAt: now,
         updatedAt: now,
+        ...(action.self ? { self: true, unpaid: orderTotal({ items }) > 0 } : {}),
       };
       return trimFinished({ ...state, nextNumber: state.nextNumber + 1 }, [...state.orders, order]);
     }
@@ -490,6 +542,17 @@ export function applyAction(state: QueueState, action: QueueAction, now = Date.n
           ? { ...o, items, status: 'collected', updatedAt: now }
           : { ...o, items, updatedAt: now };
       });
+    }
+    case 'paid': {
+      const target = state.orders.find((o) => o.id === action.id);
+      if (!target?.self || !!target.unpaid === !action.paid) return state;
+      return updateOrder(state, action.id, (o) => ({ ...o, unpaid: !action.paid, updatedAt: now }));
+    }
+    case 'self-order': {
+      const id = state.selfOrder?.id ?? action.id;
+      const selfOrder = cleanSelfOrder({ id, on: action.on, maxPerOrder: action.maxPerOrder });
+      if (!selfOrder || JSON.stringify(selfOrder) === JSON.stringify(state.selfOrder)) return state;
+      return { ...state, selfOrder };
     }
     case 'quick-notes':
       return { ...state, quickNotes: cleanQuickNotes(action.notes) };
@@ -758,9 +821,11 @@ export function normalizeState(state: QueueState): QueueState {
   const sponsorSeconds = cleanSponsorSeconds(state.sponsorSeconds);
   // Missing stays missing: those queues keep the standard quick picks.
   const quickNotes = state.quickNotes === undefined ? {} : { quickNotes: cleanQuickNotes(state.quickNotes) };
+  const self = cleanSelfOrder(state.selfOrder);
+  const selfOrder = self ? { selfOrder: self } : {};
   return {
     id, name, nextNumber, menu, timing, orders, soldCleared, soldClearedByType, ovensOut,
-    hostEpoch, hostId, lang, sponsors, sponsorSeconds, ...quickNotes,
+    hostEpoch, hostId, lang, sponsors, sponsorSeconds, ...quickNotes, ...selfOrder,
   };
 }
 

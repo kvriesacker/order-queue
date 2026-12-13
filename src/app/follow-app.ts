@@ -25,3 +25,9 @@ export function followLink(orderId: string): string {
   const search = EMULATOR_HOST ? `?emulator=${encodeURIComponent(EMULATOR_HOST)}` : '';
   return `${FOLLOW_OVERRIDE ?? FOLLOW_APP}${search}#/${encodeURIComponent(orderId)}`;
 }
+
+/** The link customers open to order for themselves (it doesn't give access to the queue). */
+export function shopLink(shopId: string): string {
+  const search = EMULATOR_HOST ? `?emulator=${encodeURIComponent(EMULATOR_HOST)}` : '';
+  return `${FOLLOW_OVERRIDE ?? FOLLOW_APP}${search}#/order/${encodeURIComponent(shopId)}`;
+}

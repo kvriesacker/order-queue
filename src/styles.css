@@ -482,6 +482,36 @@ select:focus {
   font-size: 0.9rem;
   padding-left: 1.8rem;
 }
+.self-tag {
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: #e3f2fd;
+  color: #0d47a1;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+}
+.pay-row {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.95rem;
+}
+.pay-row.unpaid {
+  background: #ffe0e0;
+  color: #8b0000;
+}
+.pay-row.paid {
+  background: #e6f4ea;
+  color: #1e6b34;
+}
+.count.unpaid-count {
+  background: #c62828;
+}
 .order-note {
   margin: 0;
   background: #fff1d9;
@@ -2324,4 +2354,33 @@ app-install {
   .kitchen.focus .pizzas li .pizza-actions {
     order: 4;
   }
+}
+
+/* Settings: customers ordering on their own phone. */
+.self-order-on {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.self-order-max input {
+  max-width: 6rem;
+}
+.self-order-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+.self-order-link .qr {
+  width: 200px;
+  background: #fff;
+}
+.self-order-link .qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.self-order-link .link-text {
+  word-break: break-all;
 }

@@ -86,4 +86,12 @@ export const NL_ORDERS: Record<string, string> = {
   'Customer order screen': 'Bestelscherm voor de klant',
   'Faces the customer while ordering: their number, ready time and a code to follow it.':
     'Staat naar de klant gericht tijdens het bestellen: het nummer, wanneer het klaar is en een code om de bestelling te volgen.',
+  // Customers' own orders, paid afterwards
+  'Ordered by the customer on their phone': 'Besteld door de klant op de gsm',
+  'Self-ordered': 'Zelf besteld',
+  'To pay': 'Te betalen',
+  Paid: 'Betaald',
+  'Not paid': 'Niet betaald',
+  'Not paid yet': 'Nog niet betaald',
+  '{n} to pay': '{n} te betalen',
 };

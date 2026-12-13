@@ -92,6 +92,13 @@ export const NL_SETUP: Record<string, string> = {
   'at once': 'tegelijk',
   'The ovens limit how many pizzas bake at once. The times are starting estimates. As pizzas get prepared, baked and called, each phase follows the real times.':
     "De ovens bepalen hoeveel pizza's tegelijk bakken. De tijden zijn startschattingen. Naarmate pizza's belegd, gebakken en afgeroepen worden, volgt elke fase de echte tijden.",
+  // Customers ordering on their own phone (Settings)
+  'Customers order themselves': 'Klanten bestellen zelf',
+  'Customers scan this code and order on their own phone. Their order goes straight to the kitchen, marked "To pay": take the money at the counter and tap Paid.':
+    'Klanten scannen deze code en bestellen op hun eigen gsm. Hun bestelling gaat meteen naar de keuken, met "Te betalen": reken af aan de toonbank en tik op Betaald.',
+  'Customers can order on their phone': 'Klanten kunnen bestellen op hun gsm',
+  'Most pizzas per customer order': "Maximum pizza's per bestelling van een klant",
+  'Open the order page': 'Bestelpagina openen',
   // Sponsors (Settings and the customer screens)
   Sponsors: 'Sponsors',
   'The customer screens show these one after another, with an optional message. Leave the list empty to show none.':

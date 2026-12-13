@@ -39,7 +39,7 @@ import { UndoIcon } from './undo-icon';
             {{ 'From the kitchen' | t }} <span class="count">{{ baked().length }}</span>
           </h2>
           @for (order of baked(); track order.id) {
-            <app-order-card [order]="order" [showItems]="false">
+            <app-order-card [order]="order" [showItems]="false" [showPayment]="true">
               <app-counter-pizzas pizzas [order]="order" mode="kitchen" />
               @if (order.status === 'ready') {
                 @if (!partly(order)) {
@@ -71,7 +71,7 @@ import { UndoIcon } from './undo-icon';
             {{ 'On the customer screen' | t }} <span class="count">{{ called().length }}</span>
           </h2>
           @for (order of called(); track order.id) {
-            <app-order-card [order]="order" [showItems]="false">
+            <app-order-card [order]="order" [showItems]="false" [showPayment]="true">
               <app-counter-pizzas pizzas [order]="order" mode="screen" />
               @if (order.status === 'ready-for-customer') {
                 <button class="btn ghost undo" type="button" [title]="'Undo' | t" [attr.aria-label]="'Undo' | t"

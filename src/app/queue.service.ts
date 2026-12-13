@@ -4,6 +4,7 @@ import {
   Firestore,
   FirestoreError,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
@@ -31,10 +32,12 @@ import {
   cleanOrderNumber,
   cleanQuickNotes,
 } from './models';
+import { ShopMenu, ShopRequest, requestAction, shopCrypto, shopMenu } from './shop';
 import { QueueCrypto } from './queue-crypto';
 import { estimateReady } from './estimate';
-import { OrderTrack, trackCrypto } from './tracking';
-import { FOLLOW_OVERRIDE, followLink } from './follow-app';
+import { OrderTrack, refusedTrack, trackCrypto } from './tracking';
+import { FOLLOW_OVERRIDE, followLink, shopLink } from './follow-app';
+import { pizzaSummary } from './estimate';
 import { IS_NATIVE, WEB_APP } from './native';
 import { EMULATOR_HOST, firestore } from './firebase';
 import { settle, trackChanges } from './sync';
@@ -180,8 +183,21 @@ export class QueueService {
   /** Per order id: the tracking info this device last saved for customers' phones. */
   private tracked = new Map<string, string>();
   private trackKeys = new Map<string, Promise<QueueCrypto>>();
+  /** The shop menu this device last saved for customers ordering themselves. */
+  private shopSaved = '';
+  /** Customers' own orders this device already took in (or is taking in). */
+  private requestsSeen = new Set<string>();
+  /** Stops following customers' own orders (when the host turns it off). */
+  private stopRequests: (() => void) | null = null;
+  private requestsShop = '';
 
   constructor() {
+    // While customers may order themselves, every open staff device takes their orders in.
+    effect(() => {
+      const self = this.state()?.selfOrder;
+      const shop = self?.on ? self.id : '';
+      untracked(() => this.followRequests(shop));
+    });
     // Devices that haven't picked a language themselves follow the queue's.
     effect(() => queueLang.set(this.state()?.lang ?? null));
     navigator.locks?.request(TAB_LOCK(this.deviceId), () => new Promise(() => undefined)).catch(() => undefined);
@@ -422,6 +438,22 @@ export class QueueService {
     this.dispatch({ type: 'quick-notes', notes });
   }
 
+  /** Lets customers order on their own phone through the shop link, or stops that. */
+  setSelfOrder(on: boolean, maxPerOrder: number): void {
+    this.dispatch({ type: 'self-order', on, maxPerOrder, id: randomId(16) });
+  }
+
+  /** Marks a customer's own order as paid (or, with false, not paid after all). */
+  setPaid(order: Order, paid: boolean): void {
+    this.dispatch({ type: 'paid', id: order.id, paid });
+  }
+
+  /** The link customers open to order themselves, in the follow app; null until it's set up. */
+  orderLink(): string | null {
+    const id = this.state()?.selfOrder?.id;
+    return id ? shopLink(id) : null;
+  }
+
   /** Sets the number the next order gets (to follow a new roll of printed tickets). */
   setNextNumber(number: number): void {
     this.dispatch({ type: 'next-number', number });
@@ -538,6 +570,9 @@ export class QueueService {
     this.lastWriter = false;
     this.tracked.clear();
     this.trackKeys.clear();
+    this.shopSaved = '';
+    this.followRequests('');
+    this.requestsSeen.clear();
     this.draftChannel?.close();
     this.draftChannel = null;
     this.drafts.set(new Map());
@@ -646,7 +681,9 @@ export class QueueService {
       tx.set(ref, { data: await crypto.encrypt(after), by: this.deviceId, at: serverTimestamp() });
     });
     if (crypto !== this.crypto) return;
-    if (refused && action?.type === 'add') this.refused.update((s) => new Set(s).add(action.id));
+    if (action?.type === 'add' && action.self) {
+      this.answerRequest(before ?? this.confirmed(), action, refused);
+    } else if (refused && action?.type === 'add') this.refused.update((s) => new Set(s).add(action.id));
     if (!after) return;
     const saved = after;
     const mine = this.confirmed();
@@ -655,6 +692,85 @@ export class QueueService {
     this.saveCopy(saved);
     this.lastWriter = true;
     this.saveTracks(trackChanges(before, saved));
+    this.saveShop(saved);
+  }
+
+  /**
+   * Saves the menu customers order from, when it changed: what's on it, prices and what's
+   * left. The device that changed the queue does it, like the follow pages.
+   */
+  private async saveShop(state: QueueState): Promise<void> {
+    const db = this.db;
+    const self = state.selfOrder;
+    if (!db || !self) return;
+    const menu: ShopMenu = shopMenu(state);
+    const json = `${self.id}:${JSON.stringify(menu)}`;
+    if (json === this.shopSaved) return;
+    this.shopSaved = json;
+    try {
+      const crypto = await shopCrypto(self.id);
+      await setDoc(doc(db, 'shops', docId(crypto)), { data: await crypto.encrypt(menu), at: serverTimestamp() });
+    } catch {
+      if (this.shopSaved === json) this.shopSaved = ''; // Sent again with the next change.
+    }
+  }
+
+  /** Follows the orders customers send through the shop link (none with an empty id). */
+  private async followRequests(shopId: string): Promise<void> {
+    if (shopId === this.requestsShop) return;
+    this.stopRequests?.();
+    this.stopRequests = null;
+    this.requestsShop = shopId;
+    if (!shopId) return;
+    const db = await firestore().catch(() => null);
+    const crypto = await shopCrypto(shopId);
+    if (!db || shopId !== this.requestsShop) return;
+    this.stopRequests = onSnapshot(
+      collection(db, 'shops', docId(crypto), 'requests'),
+      (snap) => {
+        for (const change of snap.docChanges()) {
+          if (change.type === 'removed') continue;
+          const data = change.doc.get('data');
+          if (typeof data !== 'string' || this.requestsSeen.has(change.doc.id)) continue;
+          this.requestsSeen.add(change.doc.id);
+          this.receive(async () => {
+            const action = requestAction(await crypto.decrypt<ShopRequest>(data));
+            if (shopId !== this.requestsShop) return;
+            // Not readable, or sent under another id: nothing to take in.
+            if (!action || action.id !== change.doc.id) {
+              deleteDoc(change.doc.ref).catch(() => undefined);
+              return;
+            }
+            if (this.state()?.orders.some((o) => o.id === action.id)) {
+              deleteDoc(change.doc.ref).catch(() => undefined);
+              return;
+            }
+            this.dispatch(action);
+          });
+        }
+      },
+      () => undefined, // Rules not published yet, or offline: tried again on the next open.
+    );
+  }
+
+  /**
+   * After taking in a customer's own order: it's off the list of requests, and when it couldn't
+   * go in (sold out, too many, ordering closed), their follow page says so.
+   */
+  private async answerRequest(
+    state: QueueState | null,
+    action: Extract<QueueAction, { type: 'add' }>,
+    refused: boolean,
+  ): Promise<void> {
+    const db = this.db;
+    const shopId = state?.selfOrder?.id ?? this.requestsShop;
+    if (!db || !shopId) return;
+    if (refused && state) {
+      const pizzas = pizzaSummary({ items: action.items.map((i) => ({ name: i.name.trim(), qty: i.qty })) });
+      this.saveTracks(new Map([[action.id, refusedTrack(state, action.customer.trim().slice(0, 40), pizzas)]]));
+    }
+    const crypto = await shopCrypto(shopId);
+    deleteDoc(doc(db, 'shops', docId(crypto), 'requests', action.id)).catch(() => undefined);
   }
 
   /** Saves what customers following their order see, for the orders that changed. */

@@ -163,7 +163,7 @@ export function estimateIfSent(state: QueueState, items: NewOrderItem[], now: nu
 }
 
 /** "2× Margherita, 1× Funghi" for an order, without per-pizza notes. */
-export function pizzaSummary(order: Order): string {
+export function pizzaSummary(order: { items: Pick<Order['items'][number], 'name' | 'qty'>[] }): string {
   const counts = new Map<string, number>();
   for (const item of order.items) counts.set(item.name, (counts.get(item.name) ?? 0) + item.qty);
   return [...counts].map(([name, n]) => `${n}× ${name}`).join(', ');
