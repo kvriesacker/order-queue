@@ -41,6 +41,11 @@ import { T } from '../i18n/i18n';
             }}</span
           >
         </a>
+        <a class="card role" routerLink="promo">
+          <span class="role-icon" aria-hidden="true">🎪</span>
+          <strong>{{ 'Promo screen' | t }}</strong>
+          <span class="muted">{{ 'To show around: the pizzas, prices, about how long it takes and the code to order on your phone.' | t }}</span>
+        </a>
       </div>
     </main>
   `,

@@ -2384,3 +2384,192 @@ app-install {
 .self-order-link .link-text {
   word-break: break-all;
 }
+
+/* Promo screen: carried around a market, so big, warm and readable from a few steps away. */
+.promo {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: clamp(1rem, 2.5vw, 2rem);
+  align-content: start;
+  color: #fff;
+  background:
+    radial-gradient(circle at 15% 10%, rgba(255, 214, 120, 0.35), transparent 40%),
+    radial-gradient(circle at 90% 90%, rgba(255, 255, 255, 0.12), transparent 45%),
+    linear-gradient(150deg, #c8102e 0%, #9e0c24 55%, #6e0818 100%);
+  position: relative;
+}
+.promo-head {
+  text-align: center;
+}
+.promo-slice {
+  display: inline-block;
+  font-size: clamp(3rem, 8vw, 5rem);
+  line-height: 1;
+  animation: promo-bob 3s ease-in-out infinite;
+}
+@keyframes promo-bob {
+  50% {
+    transform: translateY(-8px) rotate(-6deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-slice {
+    animation: none;
+  }
+}
+.promo-head h1 {
+  margin: 0.3rem 0 0;
+  font-size: clamp(2.2rem, 6vw, 4rem);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
+}
+.promo-tag {
+  margin: 0.2rem 0 0;
+  font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+  color: #ffd678;
+  font-weight: 700;
+  font-style: italic;
+}
+.promo-menu,
+.promo-order {
+  background: #fff8ee;
+  color: #2a1f1a;
+  border-radius: 22px;
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+.promo-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.promo-menu li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: clamp(1.15rem, 2.4vw, 1.6rem);
+  font-weight: 700;
+}
+.promo-dot {
+  flex: none;
+  width: 0.85em;
+  height: 0.85em;
+  border-radius: 50%;
+  align-self: center;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.12);
+}
+.promo-fill {
+  flex: 1;
+  border-bottom: 3px dotted #e0c9b0;
+  transform: translateY(-0.3em);
+}
+.promo-price {
+  font-weight: 900;
+  color: #c8102e;
+  white-space: nowrap;
+}
+.promo-menu li.gone .promo-name {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+.promo-menu li.gone .promo-price {
+  color: #7a6a60;
+  font-size: 0.8em;
+}
+.promo-wait {
+  margin: 1.2rem 0 0;
+  text-align: center;
+  font-size: clamp(1.2rem, 2.6vw, 1.7rem);
+  background: #ffd678;
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+}
+.promo-wait strong {
+  font-weight: 900;
+}
+.promo-wait.gone {
+  background: #ecdccb;
+}
+.promo-order {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+.promo-call {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.5vw, 2.3rem);
+  font-weight: 900;
+  color: #c8102e;
+}
+.promo-qr {
+  width: min(70vw, 340px);
+  background: #fff;
+  padding: 0.6rem;
+  border-radius: 16px;
+  border: 4px solid #2a1f1a;
+}
+.promo-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.promo-scan {
+  margin: 0;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 700;
+}
+.promo-link {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #7a6a60;
+  word-break: break-all;
+}
+.promo-off {
+  margin: 0;
+  font-weight: 700;
+}
+.promo-full {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  opacity: 0.6;
+}
+.promo-full:hover,
+.promo-full:focus-visible {
+  opacity: 1;
+}
+/* Landscape (tablet, laptop): name on top, menu and QR code side by side. */
+@media (min-width: 800px) and (min-aspect-ratio: 1/1) {
+  .promo {
+    grid-template-columns: 1.15fr 1fr;
+    align-content: center;
+  }
+  .promo-head {
+    grid-column: 1 / -1;
+  }
+  .promo-slice {
+    font-size: clamp(2rem, 6vh, 4rem);
+  }
+  .promo-head h1 {
+    font-size: clamp(2rem, 7vh, 4rem);
+  }
+  .promo-menu li {
+    font-size: clamp(1rem, 3.2vh, 1.6rem);
+  }
+  .promo-order {
+    justify-content: center;
+  }
+  .promo-qr {
+    width: min(32vw, 46vh, 380px);
+  }
+}

@@ -78,6 +78,7 @@ import { Lang, T, isLang, t } from '../i18n/i18n';
             <div class="qr" [innerHTML]="qr.svg"></div>
             <p>
               <a class="btn small" [href]="qr.link" target="_blank" rel="noopener">{{ 'Open the order page' | t }} ↗</a>
+              <a class="btn small" [href]="promoLink().href" [attr.target]="promoLink().target" rel="noopener">{{ 'Promo screen' | t }} ↗</a>
             </p>
             <p class="hint link-text">{{ qr.link }}</p>
           </div>
@@ -131,6 +132,7 @@ export class MenuPage {
   protected queue = inject(QueueService);
   private sanitizer = inject(DomSanitizer);
   protected maxPerOrderLimit = MAX_PER_ORDER;
+  protected promoLink = computed(() => this.queue.screenLink('promo', this.queue.state()?.id));
   protected selfOn = computed(() => !!this.queue.state()?.selfOrder?.on);
   protected selfMax = computed(() => this.queue.state()?.selfOrder?.maxPerOrder ?? DEFAULT_MAX_PER_ORDER);
   /** The shop link as a QR code: our own SVG from our own link, so safe to insert. */

@@ -86,6 +86,19 @@ export const NL_ORDERS: Record<string, string> = {
   'Customer order screen': 'Bestelscherm voor de klant',
   'Faces the customer while ordering: their number, ready time and a code to follow it.':
     'Staat naar de klant gericht tijdens het bestellen: het nummer, wanneer het klaar is en een code om de bestelling te volgen.',
+  // Role picker: promo screen
+  'Promo screen': 'Reclamescherm',
+  'To show around: the pizzas, prices, about how long it takes and the code to order on your phone.':
+    "Om rond te tonen: de pizza's, prijzen, hoe lang het ongeveer duurt en de code om te bestellen op je gsm.",
+  // The promo screen (customers read it)
+  'Order your pizza': 'Bestel je pizza',
+  'Fresh from the oven': 'Vers uit de oven',
+  'Ready in about': 'Klaar in ongeveer',
+  'Sold out for today. Thank you!': 'Uitverkocht voor vandaag. Bedankt!',
+  'Order on your phone': 'Bestel op je gsm',
+  'Scan, order, and pick it up when it is ready': 'Scan, bestel en haal op als het klaar is',
+  'Turn on "Customers can order on their phone" in Settings to show the QR code here.':
+    'Zet "Klanten kunnen bestellen op hun gsm" aan in Instellingen om hier de QR-code te tonen.',
   // Customers' own orders, paid afterwards
   'Ordered by the customer on their phone': 'Besteld door de klant op de gsm',
   'Self-ordered': 'Zelf besteld',
